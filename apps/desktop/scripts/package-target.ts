@@ -104,12 +104,15 @@ export function desktopElectronBuilderEnvironment(environment: NodeJS.ProcessEnv
   // The bundled NSIS decoder cannot extract 7-Zip's automatic ARM64-filtered entries.
   if (environment.DSH_DESKTOP_TARGET_PLATFORM === 'win32') selected.ELECTRON_BUILDER_7Z_FILTER = 'BCJ'
   if (!unsigned) return selected
-  return {
-    ...Object.fromEntries(Object.entries(withoutWindowsSigningEnvironment(selected))
-      .filter(([name]) => !/^(?:(?:WIN_)?CSC_|APPLE_|DSH_DESKTOP_MACOS_(?:SIGNING_|TEAM_ID$))/iu.test(name))),
-    CSC_IDENTITY_AUTO_DISCOVERY: 'false',
-    DSH_DESKTOP_UNSIGNED: '1',
+  const clean: NodeJS.ProcessEnv = Object.fromEntries(Object.entries(withoutWindowsSigningEnvironment(selected))
+    .filter(([name]) => !/^(?:(?:WIN_)?CSC_|APPLE_|DSH_DESKTOP_MACOS_(?:SIGNING_|TEAM_ID$))/iu.test(name)))
+  clean.CSC_IDENTITY_AUTO_DISCOVERY = 'false'
+  if (clean.DSH_DESKTOP_TARGET_PLATFORM === 'darwin' && clean.GITHUB_ACTIONS === 'true'
+    && clean.GITHUB_EVENT_NAME === 'pull_request') {
+    // electron-builder skips even the unsigned configuration's ad-hoc identity on PRs by default.
+    clean.CSC_FOR_PULL_REQUEST = 'true'
   }
+  return clean
 }
 
 /**

@@ -1,6 +1,13 @@
 name: PureGamma desktop release builds
 
 on:
+  pull_request:
+    paths:
+      - '.github/workflows/puregamma-desktop-release.yml'
+      - 'apps/desktop/scripts/package-target.ts'
+      - 'apps/desktop/tests/package-target.spec.ts'
+      - 'scripts/verify-puregamma-macos-arch.mjs'
+      - 'scripts/verify-puregamma-macos-arch.test.mjs'
   workflow_dispatch:
     inputs:
       version:
@@ -22,10 +29,11 @@ env:
 
 concurrency:
   group: puregamma-desktop-release-${{ github.ref }}-${{ inputs.arm64_runner || 'macos-15' }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   windows:
+    if: github.event_name == 'workflow_dispatch'
     name: Windows x64 EXE
     runs-on: windows-2025
     timeout-minutes: 120
@@ -104,8 +112,10 @@ jobs:
         run: test "$(uname -m)" = arm64
       - name: Install locked dependencies
         run: pnpm install --frozen-lockfile
-      - name: Verify plugin installation preserves user data
-        run: node --test pg-harness/install.test.mjs
+      - name: Test plugin installation and macOS runtime verification
+        run: |
+          node --test pg-harness/install.test.mjs scripts/verify-puregamma-macos-arch.test.mjs
+          pnpm exec vitest run apps/desktop/tests/package-target.spec.ts
       - name: Build app and verify packaged runtime
         run: pnpm run package:desktop:mac:arm64:unsigned --dir
       - name: Stage app, plugin installer, and guides
@@ -132,6 +142,7 @@ jobs:
           ditto -x -k --norsrc "$archive" extracted
           app="extracted/PureGamma-Harness-${RELEASE_VERSION}/PureGamma Harness.app"
           codesign --verify --deep --strict "$app"
+          node scripts/verify-puregamma-macos-arch.mjs "$app" arm64
           node scripts/verify-puregamma-bundled-plugins.mjs "$app/Contents/Resources/pg-harness"
       - uses: actions/upload-artifact@v7.0.1
         with:
@@ -150,6 +161,7 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
   mac-x64:
+    if: github.event_name == 'workflow_dispatch'
     name: Intel macOS
     runs-on: macos-15-intel
     timeout-minutes: 120
@@ -170,8 +182,8 @@ jobs:
         run: test "$(uname -m)" = x86_64
       - name: Install locked dependencies
         run: pnpm install --frozen-lockfile
-      - name: Verify plugin installation preserves user data
-        run: node --test pg-harness/install.test.mjs
+      - name: Test plugin installation and macOS runtime verification
+        run: node --test pg-harness/install.test.mjs scripts/verify-puregamma-macos-arch.test.mjs
       - name: Build app and verify packaged runtime
         run: pnpm run package:desktop:mac:x64:unsigned --dir
       - name: Stage app, plugin installer, and guides
@@ -198,6 +210,7 @@ jobs:
           ditto -x -k --norsrc "$archive" extracted
           app="extracted/PureGamma-Harness-${RELEASE_VERSION}/PureGamma Harness.app"
           codesign --verify --deep --strict "$app"
+          node scripts/verify-puregamma-macos-arch.mjs "$app" x64
           node scripts/verify-puregamma-bundled-plugins.mjs "$app/Contents/Resources/pg-harness"
       - uses: actions/upload-artifact@v7.0.1
         with:
