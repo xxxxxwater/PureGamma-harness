@@ -4,7 +4,7 @@
 
 ![PureGamma Harness 燕子标志](pg-harness/assets/pg-harness-mark-ui.png)
 
-PureGamma Harness 将编程、浏览器自动化、办公、技能和上下文工具整合进一个可定制的智能体工作区。桌面版内置 DeepSeek Harness `0.2.3-alpha.2` 引擎，保留其插件架构。
+PureGamma Harness 将编程、浏览器自动化、办公、技能和上下文工具整合进一个可定制的智能体工作区。当前源码中的桌面应用使用 DeepSeek Harness `0.2.3-alpha.3` 引擎，保留其插件架构。
 
 [下载桌面版](https://github.com/xxxxxwater/PureGamma-harness/releases) · [安装与插件说明](pg-harness/README.zh.md) · [用户指南](docs/user/guide/index.zh.md)
 
