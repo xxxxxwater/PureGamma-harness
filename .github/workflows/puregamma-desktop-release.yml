@@ -1,6 +1,11 @@
 name: PureGamma desktop release builds
 
 on:
+  pull_request:
+    paths:
+      - '.github/workflows/puregamma-desktop-release.yml'
+      - 'scripts/verify-puregamma-macos-arch.mjs'
+      - 'scripts/verify-puregamma-macos-arch.test.mjs'
   workflow_dispatch:
     inputs:
       version:
@@ -22,10 +27,11 @@ env:
 
 concurrency:
   group: puregamma-desktop-release-${{ github.ref }}-${{ inputs.arm64_runner || 'macos-15' }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   windows:
+    if: github.event_name == 'workflow_dispatch'
     name: Windows x64 EXE
     runs-on: windows-2025
     timeout-minutes: 120
@@ -151,6 +157,7 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
   mac-x64:
+    if: github.event_name == 'workflow_dispatch'
     name: Intel macOS
     runs-on: macos-15-intel
     timeout-minutes: 120
