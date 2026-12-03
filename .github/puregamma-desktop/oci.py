@@ -46,13 +46,23 @@ def download(tag, assets, directory):
 
 def verify(tag, assets, directory):
     expected = [asset["name"] for asset in release_files(tag, assets)] + ["SHA256SUMS"]
-    layers = json.loads((directory / "manifest.json").read_text())["layers"]
+    manifest = json.loads((directory / "manifest.json").read_text())
+    if manifest.get("artifactType") != "application/vnd.puregamma.harness.desktop.v1":
+        raise ValueError("Unexpected OCI artifact type for the desktop package")
+    layers = manifest["layers"]
     by_title = {layer["annotations"]["org.opencontainers.image.title"]: layer for layer in layers}
     if len(layers) != len(expected) or set(by_title) != set(expected):
         raise ValueError("OCI layer names differ from the release file list")
+    media_types = {
+        ".exe": "application/vnd.microsoft.portable-executable",
+        ".zip": "application/zip",
+        "": "text/plain",  # SHA256SUMS
+    }
     for name in expected:
         path = directory / name
         layer = by_title[name]
+        if layer.get("mediaType") != media_types[path.suffix]:
+            raise ValueError(f"Wrong OCI layer media type: {name}")
         if layer["size"] != path.stat().st_size or layer["digest"] != "sha256:" + sha256(path):
             raise ValueError(f"OCI layer differs from the staged file: {name}")
 

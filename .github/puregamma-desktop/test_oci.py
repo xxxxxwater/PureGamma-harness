@@ -33,6 +33,11 @@ class DesktopPackageTests(unittest.TestCase):
         layers = [
             {
                 "annotations": {"org.opencontainers.image.title": p.name},
+                "mediaType": {
+                    ".exe": "application/vnd.microsoft.portable-executable",
+                    ".zip": "application/zip",
+                    "": "text/plain",
+                }[p.suffix],
                 "size": p.stat().st_size,
                 "digest": "sha256:" + oci.sha256(p),
             }
@@ -41,8 +46,8 @@ class DesktopPackageTests(unittest.TestCase):
         self.write_manifest(layers)
         return layers
 
-    def write_manifest(self, layers):
-        (self.package / "manifest.json").write_text(json.dumps({"layers": layers}))
+    def write_manifest(self, layers, artifact_type="application/vnd.puregamma.harness.desktop.v1"):
+        (self.package / "manifest.json").write_text(json.dumps({"artifactType": artifact_type, "layers": layers}))
 
     def test_all_release_architectures_are_downloaded_and_verified(self):
         self.stage(self.assets + [{"name": "unrelated-source.zip", "size": 10}])
@@ -67,6 +72,19 @@ class DesktopPackageTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Downloaded asset differs"):
             self.stage(assets)
         self.assertFalse((self.package / "SHA256SUMS").exists())
+
+    def test_mislabeled_manifest_and_layer_media_types_are_rejected(self):
+        layers = self.stage(self.assets)
+        self.write_manifest(layers, artifact_type="application/example")
+        with self.assertRaisesRegex(ValueError, "artifact type"):
+            oci.verify(self.tag, self.assets, self.package)
+        for index, layer in enumerate(layers):
+            name = layer["annotations"]["org.opencontainers.image.title"]
+            with self.subTest(layer=name):
+                wrong_type = dict(layer, mediaType="application/octet-stream")
+                self.write_manifest([*layers[:index], wrong_type, *layers[index + 1:]])
+                with self.assertRaisesRegex(ValueError, "media type"):
+                    oci.verify(self.tag, self.assets, self.package)
 
     def test_swapped_layer_names_missing_layer_and_wrong_size_are_rejected(self):
         layers = self.stage(self.assets)
