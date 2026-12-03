@@ -4,6 +4,8 @@ on:
   pull_request:
     paths:
       - '.github/workflows/puregamma-desktop-release.yml'
+      - 'apps/desktop/scripts/package-target.ts'
+      - 'apps/desktop/tests/package-target.spec.ts'
       - 'scripts/verify-puregamma-macos-arch.mjs'
       - 'scripts/verify-puregamma-macos-arch.test.mjs'
   workflow_dispatch:
@@ -111,7 +113,9 @@ jobs:
       - name: Install locked dependencies
         run: pnpm install --frozen-lockfile
       - name: Test plugin installation and macOS runtime verification
-        run: node --test pg-harness/install.test.mjs scripts/verify-puregamma-macos-arch.test.mjs
+        run: |
+          node --test pg-harness/install.test.mjs scripts/verify-puregamma-macos-arch.test.mjs
+          pnpm exec vitest run apps/desktop/tests/package-target.spec.ts
       - name: Build app and verify packaged runtime
         run: pnpm run package:desktop:mac:arm64:unsigned --dir
       - name: Stage app, plugin installer, and guides

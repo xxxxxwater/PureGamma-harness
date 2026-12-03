@@ -111,6 +111,24 @@ describe('desktop package target', () => {
     expect(desktopElectronBuilderEnvironment(environment, false)).toEqual({ ...environment, DSH_DESKTOP_UNSIGNED: '0' })
   })
 
+  it('allows ad-hoc signing only on unsigned macOS GitHub pull-request builds', () => {
+    const environment = {
+      GITHUB_ACTIONS: 'true', GITHUB_EVENT_NAME: 'pull_request', DSH_DESKTOP_TARGET_PLATFORM: 'darwin',
+      CSC_FOR_PULL_REQUEST: 'false', CSC_LINK: 'signing.p12', CSC_KEY_PASSWORD: 'secret',
+      CSC_IDENTITY_AUTO_DISCOVERY: 'true', DSH_DESKTOP_MACOS_SIGNING_IDENTITY: 'Release Identity',
+      APPLE_API_KEY: 'notarization.p8',
+    }
+    expect(desktopElectronBuilderEnvironment(environment, true)).toEqual({
+      GITHUB_ACTIONS: 'true', GITHUB_EVENT_NAME: 'pull_request', DSH_DESKTOP_TARGET_PLATFORM: 'darwin',
+      DSH_DESKTOP_UNSIGNED: '1', CSC_FOR_PULL_REQUEST: 'true', CSC_IDENTITY_AUTO_DISCOVERY: 'false',
+    })
+    for (const change of [{ GITHUB_ACTIONS: 'false' }, { GITHUB_EVENT_NAME: 'workflow_dispatch' },
+      { GITHUB_EVENT_NAME: 'pull_request_target' }, { DSH_DESKTOP_TARGET_PLATFORM: 'win32' }]) {
+      expect(desktopElectronBuilderEnvironment({ ...environment, ...change }, true)).not.toHaveProperty('CSC_FOR_PULL_REQUEST')
+    }
+    expect(desktopElectronBuilderEnvironment(environment, false)).toEqual({ ...environment, DSH_DESKTOP_UNSIGNED: '0' })
+  })
+
   it.each([false, true])('pins the Windows archive filter for the NSIS decoder (unsigned: %s)', (unsigned) => {
     expect(desktopElectronBuilderEnvironment({
       DSH_DESKTOP_TARGET_PLATFORM: 'win32', ELECTRON_BUILDER_7Z_FILTER: 'ARM64',
