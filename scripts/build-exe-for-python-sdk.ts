@@ -483,8 +483,6 @@ class SingleExeBuild {
    */
   private async prepareNativePty(target: Target): Promise<void> {
     const stagedBuild = join(this.staging, 'node_modules', 'node-pty', 'build')
-    if (this.cli.dryRun) console.log(`build-exe-for-python-sdk: [dry-run] rm -rf ${stagedBuild}`)
-    else await rm(stagedBuild, { recursive: true, force: true })
     const packageDirectory = join(
       root,
       'packages',
@@ -496,13 +494,22 @@ class SingleExeBuild {
     const platform = target.platform === 'macos' ? 'darwin' : target.platform === 'win' ? 'win32' : target.platform
     const selected = `${platform}-${target.arch}`
     const prebuilds = join(this.staging, 'node_modules/node-pty/prebuilds')
-    if (this.cli.dryRun) console.log(`build-exe-for-python-sdk: [dry-run] keep only node-pty prebuilds ${selected}`)
-    else {
-      const source = join(packageDirectory, 'prebuilds', selected)
-      if (existsSync(source)) await cp(source, join(prebuilds, selected), { recursive: true })
-      for (const entry of await readdir(prebuilds, { withFileTypes: true })) {
-        if (entry.isDirectory() && entry.name !== selected) await rm(join(prebuilds, entry.name), { recursive: true, force: true })
+    const destination = join(stagedBuild, 'Release', 'pty.node')
+    if (this.cli.dryRun) {
+      console.log(`build-exe-for-python-sdk: [dry-run] rm -rf ${stagedBuild}`)
+      console.log(`build-exe-for-python-sdk: [dry-run] keep only node-pty prebuilds ${selected}`)
+      if (target.platform === 'win') {
+        console.log(`build-exe-for-python-sdk: [dry-run] verify Windows x64 ConPTY addons in ${join(prebuilds, selected)}`)
+      } else if (target.platform === 'linux') {
+        console.log(`build-exe-for-python-sdk: [dry-run] stage Linux ${target.arch} node-pty addon from ${packageDirectory} to ${destination}`)
       }
+      return
+    }
+    await rm(stagedBuild, { recursive: true, force: true })
+    const sourcePrebuild = join(packageDirectory, 'prebuilds', selected)
+    if (existsSync(sourcePrebuild)) await cp(sourcePrebuild, join(prebuilds, selected), { recursive: true })
+    for (const entry of await readdir(prebuilds, { withFileTypes: true })) {
+      if (entry.isDirectory() && entry.name !== selected) await rm(join(prebuilds, entry.name), { recursive: true, force: true })
     }
     if (target.platform === 'win') {
       if (target.arch !== 'x64') {
@@ -519,12 +526,7 @@ class SingleExeBuild {
       return
     }
     if (target.platform !== 'linux') return
-    const destination = join(stagedBuild, 'Release', 'pty.node')
     const source = resolveLinuxNodePtyAddon(packageDirectory, target.arch)
-    if (this.cli.dryRun) {
-      console.log(`build-exe-for-python-sdk: [dry-run] cp ${source} ${destination}`)
-      return
-    }
     const host = Target.host()
     if (target.platform !== host.platform || target.arch !== host.arch) {
       throw new Error(
