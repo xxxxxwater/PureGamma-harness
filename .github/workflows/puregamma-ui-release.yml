@@ -104,18 +104,22 @@ jobs:
       RELEASE_VERSION: ${{ inputs.version }}
       RELEASE_TAG: puregamma-harness-v${{ inputs.version }}
     steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Test desktop package selection and integrity
+        run: python3 -m unittest discover -s .github/puregamma-desktop
       - uses: oras-project/setup-oras@v2.0.1
         with:
           version: 1.3.3
-      - name: Download both verified native distributions
+      - name: Download verified desktop distributions
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          gh release download "$RELEASE_TAG" --pattern "puregamma-harness-v$RELEASE_VERSION-windows-x64.exe" --pattern "puregamma-harness-v$RELEASE_VERSION-macos-x64.zip" --dir package
+          gh release view "$RELEASE_TAG" --json assets > release.json
+          python3 .github/puregamma-desktop/oci.py download "$RELEASE_TAG" release.json package
           gh api "repos/$GH_REPO/commits/$RELEASE_TAG" --jq .sha > source-commit.txt
-          cd package
-          sha256sum ./*.exe ./*.zip > SHA256SUMS
       - name: Publish combined desktop artifact
         working-directory: package
         env:
@@ -124,6 +128,8 @@ jobs:
         run: |
           echo "$GHCR_TOKEN" | oras login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
           package="ghcr.io/${PACKAGE_OWNER,,}/puregamma-harness-desktop:$RELEASE_VERSION"
+          zip_layers=()
+          for archive in *.zip; do zip_layers+=("$archive:application/zip"); done
           oras push "$package" \
             --artifact-type application/vnd.puregamma.harness.desktop.v1 \
             --annotation "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
@@ -131,20 +137,8 @@ jobs:
             --annotation "org.opencontainers.image.revision=$(cat ../source-commit.txt)" \
             --annotation 'org.opencontainers.image.title=PureGamma Harness Windows and macOS' \
             "puregamma-harness-v$RELEASE_VERSION-windows-x64.exe:application/vnd.microsoft.portable-executable" \
-            "puregamma-harness-v$RELEASE_VERSION-macos-x64.zip:application/zip" \
+            "${zip_layers[@]}" \
             SHA256SUMS:text/plain
           oras manifest fetch "$package" > manifest.json
-      - name: Verify both package payload digests
-        working-directory: package
-        run: |
-          python3 - <<'PY'
-          import json,pathlib,hashlib,os
-          version=os.environ['RELEASE_VERSION']
-          manifest=json.loads(pathlib.Path('manifest.json').read_text())
-          layers={layer['digest']:layer for layer in manifest['layers']}
-          for name in [f'puregamma-harness-v{version}-windows-x64.exe',f'puregamma-harness-v{version}-macos-x64.zip','SHA256SUMS']:
-              data=pathlib.Path(name).read_bytes()
-              digest='sha256:'+hashlib.sha256(data).hexdigest()
-              assert digest in layers and layers[digest]['size']==len(data),name
-              print('Verified',name,digest)
-          PY
+      - name: Verify published desktop layer names, sizes, and digests
+        run: python3 .github/puregamma-desktop/oci.py verify "$RELEASE_TAG" release.json package
