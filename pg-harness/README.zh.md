@@ -76,7 +76,7 @@ SentinelX 0.1.1 通过原有桥接代码和兼容的 Harness API 声明支持 rc
 | Apple Silicon Mac | `pnpm run package:desktop:mac:arm64:unsigned --dir` |
 | Windows x64 | `pnpm run package:desktop:win:x64:unsigned` |
 
-手动[发布构建工作流](../.github/workflows/puregamma-desktop-release.yml)在独立原生主机上构建 Windows 和 Apple Silicon 版本。源码包来自发布提交。运行 `node --test pg-harness/install.test.mjs pg-harness/plugin-patches/bundled-compat.test.mjs pg-harness/plugin-patches/univer-office/preview.test.mjs pg-harness/plugins/dsh-codex-cli-models/plugin.test.mjs pg-harness/plugins/dsh-task-completion-chime/plugin.test.mjs` 验证配置保留与办公预览回归。预览测试通过真实 React 运行已发布客户端，并包含未修补客户端缺失预览的对照场景。对应的客户端与桌面测试覆盖品牌及打包约定。
+手动[发布构建工作流](../.github/workflows/puregamma-desktop-release.yml)在原生主机上构建 Windows x64、Intel macOS 和 Apple Silicon 版本。每个平台都会将应用包内的插件清单与源码清单对照，并校验所列归档的 SHA-256。源码包来自发布提交。运行 `node --test pg-harness/install.test.mjs pg-harness/plugin-patches/bundled-compat.test.mjs pg-harness/plugin-patches/univer-office/preview.test.mjs pg-harness/plugins/dsh-codex-cli-models/plugin.test.mjs pg-harness/plugins/dsh-task-completion-chime/plugin.test.mjs` 验证配置保留与办公预览回归。预览测试通过真实 React 运行已发布客户端，并包含未修补客户端缺失预览的对照场景。对应的客户端与桌面测试覆盖品牌及打包约定。
 
 应用的资源目录包含本目录。Windows 配套程序与 Mac 命令使用内置运行时执行 `install.mjs`，将可选插件添加到专用桌面配置中。适用上游 MIT 许可证和第三方声明，像素字体许可证包含在 `licenses` 下。
 

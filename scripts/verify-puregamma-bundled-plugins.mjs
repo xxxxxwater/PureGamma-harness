@@ -3,12 +3,17 @@
 import { createHash } from 'node:crypto'
 import { lstatSync, readFileSync } from 'node:fs'
 import { basename, join, resolve } from 'node:path'
+import { isDeepStrictEqual } from 'node:util'
 
 const resourceRoot = process.argv[2]
 if (!resourceRoot) throw new Error('Pass the packaged pg-harness resource directory')
 
 const bundledRoot = join(resolve(resourceRoot), 'bundled-plugins')
 const inventory = JSON.parse(readFileSync(join(bundledRoot, 'inventory.json'), 'utf8'))
+const sourceInventory = new URL('../pg-harness/bundled-plugins/inventory.json', import.meta.url)
+if (!isDeepStrictEqual(inventory, JSON.parse(readFileSync(sourceInventory, 'utf8')))) {
+  throw new Error('Packaged plugin inventory differs from the source inventory')
+}
 if (!Array.isArray(inventory.plugins) || !Array.isArray(inventory.bundles)) {
   throw new Error('Invalid bundled plugin inventory')
 }
