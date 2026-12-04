@@ -4,7 +4,7 @@ English | [中文](README.zh.md)
 
 ![PureGamma Harness swallow](pg-harness/assets/pg-harness-mark-ui.png)
 
-PureGamma Harness brings coding, browser automation, office work, skills, and context tools into one customizable agent workspace. This desktop edition ships the DeepSeek Harness `0.2.3-alpha.2` engine and preserves its plugin architecture.
+PureGamma Harness brings coding, browser automation, office work, skills, and context tools into one customizable agent workspace. The desktop app in this source tree uses the DeepSeek Harness `0.2.3-alpha.3` engine and preserves its plugin architecture.
 
 [Download the desktop release](https://github.com/xxxxxwater/PureGamma-harness/releases) · [Installation and plugin guide](pg-harness/README.md) · [User guide](docs/user/guide/index.md)
 
