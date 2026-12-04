@@ -924,6 +924,37 @@ for (const [name, pull, requested, count] of [
   })
 }
 
+test('reads PR reviews and informational Issues from the event repository in both phases', async (t) => {
+  const repository = { full_name: 'maintainer/my-fork', fork: true }
+  const event = { repository, pull_request: { number: 10, head: { repo: { full_name: 'someone/feature' } } } }
+  const fixture = mockPolicyApi(t, {
+    pull: { body: 'Refs maintainer/my-fork#2; Refs deepseek-harness/deepseek-harness#3; Fixes #4' },
+    issues: { 2: {}, 4: { pull_request: {} } },
+  })
+  assert.deepEqual(await runPullRequestPreflight(event), { eligible: true, needsProject: false })
+  await runPullRequestCheck(event)
+  const paths = ['/pulls/10', '/pulls/10/requested_reviewers', '/pulls/10/reviews?per_page=100', '/issues/2', '/issues/4']
+    .map((path) => '/repos/maintainer/my-fork' + path)
+  assert.deepEqual(fixture.requests, [...paths, ...paths])
+})
+
+test('rejects resolving references on an unconfigured fork before requesting Project access', async (t) => {
+  const event = { repository: { full_name: 'maintainer/my-fork', fork: true }, pull_request: { number: 10 } }
+  const fixture = mockPolicyApi(t, { pull: { body: 'Fixes #2' }, issues: { 2: {} } })
+  for (const phase of [runPullRequestPreflight, runPullRequestCheck]) {
+    await assert.rejects(phase(event), /maintainer\/my-fork.*Project/)
+  }
+  assert.equal(fixture.requests.includes('/graphql'), false)
+  assert.ok(fixture.requests.every((path) => path.startsWith('/repos/maintainer/my-fork/')))
+})
+
+test('also rejects resolving references after a repository transfer until Project configuration matches', async (t) => {
+  const event = { repository: { full_name: 'new-owner/renamed', fork: false }, pull_request: { number: 10 } }
+  const fixture = mockPolicyApi(t, { pull: { body: 'Fixes #2' }, issues: { 2: {} } })
+  await assert.rejects(runPullRequestPreflight(event), /new-owner\/renamed.*Project/)
+  assert.equal(fixture.requests.includes('/graphql'), false)
+})
+
 test('validates informational Issues and ignores PR numbers without Project reads', async (t) => {
   const fixture = mockPolicyApi(t, { pull: { body: 'Refs #2; Fixes #3' }, issues: { 2: {}, 3: { pull_request: {} } } })
   const event = { pull_request: { number: 10, draft: true, body: 'Fixes #999' } }
