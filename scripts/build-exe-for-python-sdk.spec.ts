@@ -176,6 +176,17 @@ describe('Python runtime executable builder CLI', () => {
     expect(gzip.stdout).not.toContain('Brotli quality 9')
   })
 
+  it('plans native PTY staging for every supported target on one host', () => {
+    const targets = 'node24-win-x64,node24-linux-arm64,node24-linux-x64,node24-macos-arm64,node24-macos-x64'
+    const result = run({}, '--skip-build', '--dry-run', `--targets=${targets}`)
+    expect(result.status, result.stderr).toBe(0)
+    expect(result.stdout).toContain('verify Windows x64 ConPTY addons')
+    expect(result.stdout).toContain('stage Linux arm64 node-pty addon')
+    expect(result.stdout).toContain('stage Linux x64 node-pty addon')
+    expect(result.stdout).toContain('keep only node-pty prebuilds darwin-arm64')
+    expect(result.stdout).toContain('keep only node-pty prebuilds darwin-x64')
+  })
+
   it('accepts the macOS x64 pkg target', () => {
     const result = run(
       { npm_execpath: 'C:\\tools\\pnpm.cjs' },
