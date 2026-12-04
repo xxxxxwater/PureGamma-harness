@@ -17,6 +17,24 @@ const OFFLINE = Object.freeze({ rea: {
   sha256: createHash('sha256').update(REA_FIXTURE).digest('hex'),
 } })
 
+test('desktop verifier rejects an archive omitted from both the app and its inventory', t => {
+  const resources = fileURLToPath(new URL('.', import.meta.url))
+  const verifier = fileURLToPath(new URL('../scripts/verify-puregamma-bundled-plugins.mjs', import.meta.url))
+  const run = root => execFileSync(process.execPath, [verifier, root], { encoding: 'utf8', stdio: 'pipe' })
+  const bundled = join(resources, 'bundled-plugins')
+  const inventory = JSON.parse(readFileSync(join(bundled, 'inventory.json'), 'utf8'))
+  assert.match(run(resources), new RegExp(`Verified ${inventory.plugins.length} packaged plugin archives`))
+
+  const home = mkdtempSync(join(tmpdir(), 'pg-incomplete-package-'))
+  t.after(() => rmSync(home, { recursive: true, force: true }))
+  const staged = join(home, 'bundled-plugins')
+  mkdirSync(staged)
+  const purge = inventory.plugins.find(plugin => plugin.name === 'dsh-purge')
+  writeFileSync(join(staged, purge.archive), readFileSync(join(bundled, purge.archive)))
+  writeFileSync(join(staged, 'inventory.json'), JSON.stringify({ ...inventory, plugins: [purge] }))
+  assert.throws(() => run(home), /inventory differs from the source inventory/)
+})
+
 test('installation preserves third-party bundles and user settings and remains repeatable', () => {
   const home = mkdtempSync(join(tmpdir(), 'pg-install-'))
   try {
